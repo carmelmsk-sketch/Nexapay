@@ -106,14 +106,18 @@ ul{padding:0;margin:0}
 <section data-p="admin" hidden><h2>Espace administrateur</h2>
 <div class="bloc"><dl id="stats"></dl><h2>Demandes d’aide</h2><ul id="adem"></ul><button type="button" id="actu">Actualiser</button></div></section>
 <section data-p="commerce" hidden><h2>Espace commerçant</h2>
-<form class="bloc" id="enc"><p>Total encaissé (simulé) : <strong id="total"></strong></p>
+<form class="bloc" id="enc"><p>Identifiant fictif : <strong id="mid">…</strong></p><p id="mstats" role="status"></p><p>Total encaissé (simulé) : <strong id="total"></strong></p>
 <label for="client">Client (nom fictif)</label><input id="client" maxlength="60" required>
 <label for="em">Montant (XOF)</label><input id="em" type="number" min="100" max="1000000" step="1" required>
 <button>Créer la demande de paiement</button><p id="encmsg" role="status"></p><ul id="encs"></ul></form></section>
 <section data-p="portefeuille" hidden><h2>Portefeuille de démonstration</h2>
 <form class="bloc" id="pf"><p>Solde fictif : <strong id="solde"></strong></p>
 <label for="pm">Montant (XOF)</label><input id="pm" type="number" min="100" max="1000000" step="1" required>
-<button value="1">Déposer</button><button value="-1" class="sec">Retirer</button><p id="pmsg" role="status"></p><ul id="mvts"></ul></form></section>
+<button value="1">Déposer</button><button value="-1" class="sec">Retirer</button><p id="pmsg" role="status"></p><ul id="mvts"></ul></form>
+<form class="bloc" id="pfd"><h3>Entrée en devise étrangère (simulation)</h3>
+<label for="pdev">Devise</label><select id="pdev"></select>
+<label for="pdm">Montant</label><input id="pdm" type="number" min="0.001" step="any" required>
+<button>Convertir et déposer</button><p id="pdmsg" role="status"></p></form></section>
 <section data-p="profil" hidden><h2>Mon profil</h2>
 <form class="bloc" id="prof"><p>Complétez votre profil professionnel pour utiliser l’application.</p>
 <label for="pnom">Nom et prénom</label><input id="pnom" minlength="2" maxlength="80" required>
@@ -289,9 +293,20 @@ const jour=d=>new Date(d).toLocaleDateString("fr-FR");
 async function portefeuille(){
  const {data,error}=await db.from("mouvements").select("*").order("id",{ascending:false});
  if(error){$("solde").textContent="indisponible";return}
- $("solde").textContent=nb(data.reduce((a,m)=>a+m.montant,0))+" XOF";
- lignes("mvts",data.slice(0,20).map(m=>`${jour(m.cree_le)} · ${m.montant>0?"Dépôt":"Retrait"} · ${nb(Math.abs(m.montant))} XOF`));
+ const xof=data.reduce((a,m)=>a+m.montant,0);
+ const s=await db.rpc("solde_affiche");
+ const d=!s.error&&s.data;
+ $("solde").textContent=d&&d.devise_principale!=="XOF"?`${nb(d.solde)} ${d.devise_principale} (≈ ${nb(xof)} XOF, taux de démonstration v${d.version_taux})`:nb(xof)+" XOF";
+ lignes("mvts",data.slice(0,20).map(m=>m.devise_origine?`${jour(m.cree_le)} · Entrée ${nb(m.montant_origine)} ${m.devise_origine} → +${nb(m.montant)} XOF (frais ${nb(m.frais)} XOF, taux ${nb(m.taux)} v${m.version_taux}, simulation)`:`${jour(m.cree_le)} · ${m.montant>0?"Dépôt":"Retrait"} · ${nb(Math.abs(m.montant))} XOF`));
 }
+$("pfd").onsubmit=async e=>{
+ e.preventDefault();e.submitter.disabled=true;
+ const {data,error}=await db.rpc("deposer_devise_demo",{p_montant:Number($("pdm").value),p_devise:$("pdev").value,p_cle:crypto.randomUUID()});
+ e.submitter.disabled=false;
+ if(error){const m=error.message;$("pdmsg").textContent=m.includes("limites")?"Montant hors des limites de démonstration (équivalent entre 500 et 1 000 000 XOF).":m.includes("plafond")?"Plafond de solde de démonstration atteint.":m.includes("invalide")?"Montant invalide pour cette devise.":"Opération impossible. Réessayez.";return}
+ $("pdmsg").textContent=`Simulation : ${nb(data.equivalent_xof)} XOF, frais ${nb(data.frais_xof)} XOF, crédité ${nb(data.credite_xof)} XOF.`;
+ $("pfd").reset();portefeuille();
+};
 async function demandes(){
  const {data}=await db.from("demandes").select("*").order("id",{ascending:false}).limit(10);
  lignes("demandes",(data||[]).map(d=>`${jour(d.cree_le)} · ${d.message}`));
@@ -315,7 +330,11 @@ async function parametres(){
  const {data}=await db.from("parametres").select("valeur").eq("cle","taux_frais_base").maybeSingle();
  const v=data&&Number(data.valeur);if(v>=0&&v<1)TAUX_FRAIS=v;
 }
-chargerCatalogue();
+async function chargerDevises(){
+ const {data}=await db.from("devises").select("code,nom").order("code");
+ if(data&&data.length)$("pdev").replaceChildren(...data.map(d=>new Option(`${d.code} · ${d.nom}`,d.code)));
+}
+chargerCatalogue();chargerDevises();
 let complet=false;
 const ouvrir=onglet;
 onglet=n=>ouvrir(complet||n==="profil"||n==="aide"?n:"profil");
@@ -360,17 +379,27 @@ db.auth.onAuthStateChange((evenement,session)=>{
 });
 </script>
 <script>
-const STATUTS={en_attente:"En attente",paye:"Payé (simulé)",annule:"Annulé"};
+const STATUTS={en_attente:"En attente",paye:"Payé (simulé)",annule:"Annulé",rembourse:"Remboursé (simulé)"};
 async function encaissements(){
  const {data,error}=await db.from("encaissements").select("*").order("id",{ascending:false}).limit(1000);
  if(error){$("total").textContent="indisponible";return}
  $("total").textContent=nb(data.filter(x=>x.statut==="paye").reduce((a,x)=>a+x.montant,0))+" XOF";
+ const st=await db.rpc("stats_commercant");
+ if(!st.error&&st.data){$("mid").textContent=st.data.identifiant||"";$("mstats").textContent=`Demandes : ${st.data.total} · payées ${st.data.payes} · remboursées ${st.data.rembourses} · annulées ${st.data.annules} (simulation)`}
  $("encs").replaceChildren(...data.slice(0,30).map(x=>{
   const li=document.createElement("li");li.textContent=`ENC-${x.id} · ${x.client} · ${nb(x.montant)} XOF · ${STATUTS[x.statut]}`;
   if(x.statut==="en_attente")for(const [statut,texte] of [["paye","Marquer comme payé"],["annule","Annuler la demande"]]){
    const b=document.createElement("button");b.type="button";b.textContent=texte;if(statut==="annule")b.className="sec";
    b.onclick=async()=>{b.disabled=true;const {error}=await db.from("encaissements").update({statut}).eq("id",x.id);$("encmsg").textContent=error?"Modification impossible.":"";encaissements()};
    li.append(b)}
+  if(x.statut==="paye"){
+   const r=document.createElement("button");r.type="button";r.className="sec";r.textContent="Rembourser";
+   r.onclick=async()=>{const motif=prompt("Motif du remboursement (5 caractères minimum) :");if(!motif)return;r.disabled=true;const {error}=await db.rpc("rembourser_encaissement",{p_id:x.id,p_motif:motif.trim()});$("encmsg").textContent=error?"Remboursement impossible (motif trop court ?).":"Remboursement simulé enregistré.";encaissements()};
+   li.append(r)}
+  {
+   const c=document.createElement("button");c.type="button";c.className="sec";c.textContent="Reçu";
+   c.onclick=async()=>{const {data}=await db.rpc("recu_encaissement",{p_id:x.id});$("encmsg").textContent=data?`${data.mention} · ${data.reference} · ${data.client} · ${nb(data.montant)} ${data.devise} · ${STATUTS[data.statut]}`:"Reçu indisponible."};
+   li.append(c)}
   return li}));
 }
 $("enc").onsubmit=async e=>{

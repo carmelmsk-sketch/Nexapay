@@ -18,7 +18,11 @@ S'applique **après 0002**, sur le schéma existant. Ajoute : taux de démonstra
 Règle de calcul : frais = montant × taux de frais (arrondi à la devise source) ; net envoyé = montant − frais ; montant reçu = net envoyé × (valeur XOF source / valeur XOF cible), arrondi à la devise cible.
 ### Phase 2 : écrans (`0004_transferer_frais_configures.sql`)
 La fonction `transferer` appliquait **2 % codés en dur** : elle débite désormais les frais configurés (réseau > pays > 5 %), identiques à ceux affichés par `simuler_conversion`. L'écran « Envoyer » affiche montant, frais, total, montant converti, taux de démonstration versionné, montant reçu, mention « simulation » et une recommandation de réseau ; l'historique affiche l'état (simulation) et les frais. Aucun calcul de frais n'est plus fait dans la page.
-**Pas encore fait (phases suivantes)** : portefeuille multi-devises, commerçants, services, cartes, groupes, etc.
+### Phase 3 : portefeuille multi-devises et espace commerçant (`0005_portefeuille_commercant.sql`)
+- **Portefeuille** : le registre `mouvements` reste en XOF (unité de référence). `deposer_devise_demo` convertit une entrée en devise étrangère au taux de démonstration, applique les frais configurés (0 en XOF), **conserve l'origine** (montant, devise, taux, version du taux, frais) et est idempotente (clé). `solde_affiche` montre le solde dans la devise principale du profil. Limites de démonstration : équivalent de 500 à 1 000 000 XOF par entrée, solde plafonné à 5 000 000 XOF.
+- **Limite connue** : pas encore de soldes distincts par devise (conversion à l'affichage).
+- **Commerçant** : identifiant fictif `NX-XXXXXXXX` par profil (base du QR et du lien de paiement simulés), catalogue de produits (`produits`, réservé aux comptes non « particulier »), encaissements avec référence et transitions contrôlées (`en_attente` → `paye` ou `annule`, `paye` → `rembourse` avec motif obligatoire), statistiques (`stats_commercant`), reçu de simulation (`recu_encaissement`).
+**Pas encore fait (phases suivantes)** : QR et lien de paiement côté client, écran du catalogue de produits, commerçants, services, cartes, groupes, etc.
 
 ## Mise en place sur un NOUVEAU projet Supabase de test (migration 0001)
 1. Un adulte autorisé crée le projet (jamais sur le projet existant sans export préalable du schéma).
