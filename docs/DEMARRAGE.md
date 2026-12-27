@@ -10,7 +10,10 @@
 
 **Pas encore couvert (Mission 03)** : portefeuilles, transferts, conversions, commerçants, support. Les écrans correspondants du site appellent encore d'anciennes tables (`transferts`, `mouvements`, `encaissements`, `demandes`) et la fonction `transferer`, qui **ne sont pas dans ces migrations**. Sur un projet neuf, seuls l'inscription, la connexion, le profil et le catalogue fonctionnent.
 
-## Mise en place sur un NOUVEAU projet Supabase de test
+## Projet Supabase EXISTANT (celui du site actuel) : migration 0002
+`supabase/migrations/0002_evolution_existant.sql` fait évoluer le schéma déjà en place (tables `profils`, `transferts`, `mouvements`, `encaissements`, `demandes`, `admins`, fonctions MFA) **sans supprimer de données ni toucher aux droits existants** : reprise du pays des profils vers le catalogue, nouvelles colonnes, tables catalogue/rôles/consentements/audit, droits de colonnes sur `profils`. L'ancienne table `admins` reste reconnue comme administrateur. Elle a été testée sur une copie du schéma relevé en lecture seule (`tests/db/05_schema_existant.sql`), **pas sur le projet réel avant application**. N'utiliser `0001` que sur un projet vierge.
+
+## Mise en place sur un NOUVEAU projet Supabase de test (migration 0001)
 1. Un adulte autorisé crée le projet (jamais sur le projet existant sans export préalable du schéma).
 2. Éditeur SQL : exécuter `supabase/migrations/0001_fondations.sql`, puis `supabase/seed.sql`.
 3. Réglages d'authentification dans le tableau de bord : confirmation d'e-mail activée, politique de mot de passe forte, authentification à deux facteurs (TOTP) activée, limites de débit d'authentification vérifiées. Ces réglages ne sont pas versionnés ici.

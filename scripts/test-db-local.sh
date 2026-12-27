@@ -14,7 +14,13 @@ $RUN "$BIN/pg_ctl -D $D/data -o '-p 55432 -k $D -c listen_addresses=' -l $D/log 
 trap '$RUN "$BIN/pg_ctl -D $D/data -m immediate stop >/dev/null" || true; rm -rf "$D"' EXIT
 export PGHOST=$D PGPORT=55432 PGUSER=postgres
 psql_() { psql -v ON_ERROR_STOP=1 -q -X "$@"; }
-$RUN "$BIN/createdb -h $D -p 55432 nexapay_test"
-for f in tests/db/00_stub_supabase.sql supabase/migrations/*.sql supabase/seed.sql tests/db/10_tests.sql; do
-  echo "→ $f"; psql_ -d nexapay_test -f "$ROOT/$f"
+# Parcours A : projet neuf (migration 0001)
+$RUN "$BIN/createdb -h $D -p 55432 nexapay_neuf"
+for f in tests/db/00_stub_supabase.sql supabase/migrations/0001_fondations.sql supabase/seed.sql tests/db/10_tests.sql; do
+  echo "[neuf] $f"; O=""; case "$f" in supabase/migrations/*) O="-1";; esac; psql_ $O -d nexapay_neuf -f "$ROOT/$f" | grep -E "TESTS" || true
+done
+# Parcours B : projet existant (schéma actuel + migration d'évolution 0002)
+$RUN "$BIN/createdb -h $D -p 55432 nexapay_existant"
+for f in tests/db/00_stub_supabase.sql tests/db/05_schema_existant.sql supabase/migrations/0002_evolution_existant.sql supabase/seed.sql tests/db/20_tests_evolution.sql tests/db/10_tests.sql; do
+  echo "[existant] $f"; O=""; case "$f" in supabase/migrations/*) O="-1";; esac; psql_ $O -d nexapay_existant -f "$ROOT/$f" | grep -E "TESTS" || true
 done
