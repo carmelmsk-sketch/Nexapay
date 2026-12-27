@@ -1,0 +1,45 @@
+name: CI
+on:
+  push:
+    branches: [main, "feat/**", "docs/**"]
+  pull_request:
+    branches: [main, "feat/**"]
+permissions:
+  contents: read
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-test-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: ci-test-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Contrôles statiques du site
+        run: node --test tests/front.test.mjs
+      - name: Syntaxe des scripts de la page
+        run: |
+          python3 - <<'PY'
+          import re
+          h = open("index.html", encoding="utf-8").read()
+          for i, s in enumerate(re.findall(r"<script>(.*?)</script>", h, re.S)):
+              open(f"/tmp/nx{i}.js", "w", encoding="utf-8").write(s)
+          PY
+          for f in /tmp/nx*.js; do node --check "$f"; done
+      - name: Base de données (PostgreSQL ordinaire, sans Supabase)
+        run: |
+          createdb nexapay_test
+          for f in tests/db/00_stub_supabase.sql supabase/migrations/*.sql supabase/seed.sql tests/db/10_tests.sql; do
+            echo "→ $f"; psql -v ON_ERROR_STOP=1 -q -X -d nexapay_test -f "$f"
+          done

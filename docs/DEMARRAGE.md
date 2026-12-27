@@ -1,0 +1,29 @@
+# NEXAPAY — démarrage et tests (Mission 02)
+
+**Démonstration : aucun argent réel, aucune connexion à un opérateur, une banque ou une carte.**
+
+## Ce que contient cette étape
+- `supabase/migrations/0001_fondations.sql` : comptes (profils, 4 types), rôles internes (support, modérateur, administrateur), consentements, journal d'audit immuable, paramètres configurables, catalogue (pays, devises, langues, réseaux), règles d'accès (RLS) sur toutes les tables.
+- `supabase/seed.sql` : 54 pays, 42 devises, 7 langues (seul le français est actif), 23 réseaux de démonstration « catalogue uniquement », paramètres `taux_frais_base = 0.05` et `age_minimum = 16`.
+- `index.html` : inscription avec consentement et âge, profil lié au catalogue, couleurs du cahier des charges, frais de base 5 % lus dans la base.
+- `confidentialite.html` : modèle de politique de confidentialité, **à faire relire par un juriste**.
+
+**Pas encore couvert (Mission 03)** : portefeuilles, transferts, conversions, commerçants, support. Les écrans correspondants du site appellent encore d'anciennes tables (`transferts`, `mouvements`, `encaissements`, `demandes`) et la fonction `transferer`, qui **ne sont pas dans ces migrations**. Sur un projet neuf, seuls l'inscription, la connexion, le profil et le catalogue fonctionnent.
+
+## Mise en place sur un NOUVEAU projet Supabase de test
+1. Un adulte autorisé crée le projet (jamais sur le projet existant sans export préalable du schéma).
+2. Éditeur SQL : exécuter `supabase/migrations/0001_fondations.sql`, puis `supabase/seed.sql`.
+3. Réglages d'authentification dans le tableau de bord : confirmation d'e-mail activée, politique de mot de passe forte, authentification à deux facteurs (TOTP) activée, limites de débit d'authentification vérifiées. Ces réglages ne sont pas versionnés ici.
+4. Dans `index.html`, l'URL du projet et la clé **publishable** (publique par conception) sont écrites en dur. Pour un nouveau projet, les remplacer par celles du projet de test. Ne jamais mettre de clé `service_role` ou `secret` dans le dépôt.
+5. Premier administrateur : après avoir créé un compte de test, exécuter dans l'éditeur SQL (adresse à remplacer, jamais écrite dans le dépôt) :
+   `insert into public.roles_internes (user_id, role) select id, 'administrateur' from auth.users where email = '<adresse-du-fondateur>';`
+
+## Variables
+Aucune variable d'environnement n'est requise : le site est statique. Valeurs à configurer dans `index.html` : URL du projet Supabase et clé publishable.
+
+## Tests
+- `node --test tests/front.test.mjs` : couleurs, mention de démonstration, frais 5 %, consentements, catalogue (54 pays), RLS activée sur chaque table, absence de clé privée.
+- `scripts/test-db-local.sh` : démarre un PostgreSQL jetable, simule les rôles Supabase (`tests/db/00_stub_supabase.sql`), applique migration + seed et exécute `tests/db/10_tests.sql` (RLS, rôles, validation, journal, cas négatifs).
+- La CI (`.github/workflows/ci.yml`) rejoue ces contrôles sur PostgreSQL 16.
+
+**Limite importante :** les tests de base tournent sur du PostgreSQL ordinaire avec une simulation de Supabase, pas sur Supabase lui-même. Le comportement réel de Supabase Auth, de PostgREST et de la clé publishable n'est pas testé.
