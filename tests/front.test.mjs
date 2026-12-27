@@ -60,3 +60,9 @@ test("l'écran de transfert utilise le calcul serveur (pas de frais codés en du
   const m4 = readFileSync(new URL("../supabase/migrations/0004_transferer_frais_configures.sql", import.meta.url), "utf8");
   assert.ok(!/0\.02/.test(m4.replace(/--.*$/gm, "")), "plus de 2 % codé en dur");
 });
+
+test("phase 3 : écrans portefeuille multi-devises et commerçant branchés sur le serveur", () => {
+  for (const f of ["solde_affiche", "deposer_devise_demo", "stats_commercant", "rembourser_encaissement", "recu_encaissement"])
+    assert.ok(html.includes(`rpc("${f}"`), f);
+  assert.ok(html.includes("Remboursé (simulé)"));
+});

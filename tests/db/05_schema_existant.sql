@@ -72,6 +72,20 @@ end $$;
 grant execute on function public.transferer(integer, text, text, text, uuid) to authenticated;
 grant select on public.mouvements to authenticated;
 
+create table public.encaissements (
+  id bigint generated always as identity primary key,
+  user_id uuid default auth.uid() references auth.users (id),
+  client text not null check (char_length(client) between 1 and 60),
+  montant integer not null check (montant between 100 and 1000000),
+  statut text not null default 'en_attente' check (statut in ('en_attente','paye','annule')),
+  cree_le timestamptz not null default now()
+);
+alter table public.encaissements enable row level security;
+create policy lire on public.encaissements for select to authenticated using ((select auth.uid()) = user_id);
+create policy ajouter on public.encaissements for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy changer on public.encaissements for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+grant select, insert, update on public.encaissements to authenticated;
+
 -- Données existantes à conserver (fictives)
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000e5', 'ancien@example.test'),
