@@ -66,3 +66,10 @@ test("phase 3 : écrans portefeuille multi-devises et commerçant branchés sur 
     assert.ok(html.includes(`rpc("${f}"`), f);
   assert.ok(html.includes("Remboursé (simulé)"));
 });
+
+test("phase 5 : notifications et transferts programmés branchés sur le serveur, sans envoi réel", () => {
+  for (const f of ["marquer_notifications_lues", "programmer_transfert", "annuler_programme", "executer_programmes_dus"])
+    assert.ok(html.includes(`rpc("${f}"`), f);
+  assert.ok(html.includes('from("notifications")') && html.includes('from("catalogue")') === false);
+  assert.ok(html.includes("Aucun envoi automatique"));
+});

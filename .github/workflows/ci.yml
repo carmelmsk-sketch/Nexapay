@@ -46,7 +46,7 @@ jobs:
       - name: Base de données, projet existant (schéma actuel + migration d'évolution)
         run: |
           createdb nexapay_existant
-          for f in tests/db/00_stub_supabase.sql tests/db/05_schema_existant.sql supabase/migrations/0002_evolution_existant.sql supabase/seed.sql tests/db/20_tests_evolution.sql tests/db/10_tests.sql supabase/migrations/0003_moteur_simulation.sql tests/db/30_tests_moteur.sql supabase/migrations/0004_transferer_frais_configures.sql tests/db/40_tests_transferer.sql supabase/migrations/0005_portefeuille_commercant.sql tests/db/50_tests_portefeuille_commercant.sql; do
+          for f in tests/db/00_stub_supabase.sql tests/db/05_schema_existant.sql supabase/migrations/0002_evolution_existant.sql supabase/seed.sql tests/db/20_tests_evolution.sql tests/db/10_tests.sql supabase/migrations/0003_moteur_simulation.sql tests/db/30_tests_moteur.sql supabase/migrations/0004_transferer_frais_configures.sql tests/db/40_tests_transferer.sql supabase/migrations/0005_portefeuille_commercant.sql tests/db/50_tests_portefeuille_commercant.sql supabase/migrations/0006_notifications_programmes.sql tests/db/60_tests_notifications_programmes.sql; do
             echo "→ $f"
             case "$f" in supabase/migrations/*) O=-1;; *) O=;; esac
             psql -v ON_ERROR_STOP=1 -q -X $O -d nexapay_existant -f "$f"
