@@ -13,6 +13,11 @@
 ## Projet Supabase EXISTANT (celui du site actuel) : migration 0002
 `supabase/migrations/0002_evolution_existant.sql` fait évoluer le schéma déjà en place (tables `profils`, `transferts`, `mouvements`, `encaissements`, `demandes`, `admins`, fonctions MFA) **sans supprimer de données ni toucher aux droits existants** : reprise du pays des profils vers le catalogue, nouvelles colonnes, tables catalogue/rôles/consentements/audit, droits de colonnes sur `profils`. L'ancienne table `admins` reste reconnue comme administrateur. Elle a été testée sur une copie du schéma relevé en lecture seule (`tests/db/05_schema_existant.sql`), **pas sur le projet réel avant application**. N'utiliser `0001` que sur un projet vierge.
 
+## Mission 03, phase 1 : moteur de simulation (`0003_moteur_simulation.sql`)
+S'applique **après 0002**, sur le schéma existant. Ajoute : taux de démonstration versionnés (`taux_demo`, 42 devises, **fictifs**), frais configurables par réseau > pays > global 5 % (`frais_regles`), données fictives de réseaux (`reseaux_simulation`), fonctions `simuler_conversion` (frais, net envoyé, taux, montant reçu, versions de taux) et `recommander_reseaux` (classement explicable), états des transferts (`cree`, `en_attente`, `confirme_simulation`, `retarde_simulation`, `echoue_simulation`, `annule`) avec historique et transitions contrôlées (`changer_etat_transfert`). Les transferts antérieurs sont repris en `confirme_simulation`.
+Règle de calcul : frais = montant × taux de frais (arrondi à la devise source) ; net envoyé = montant − frais ; montant reçu = net envoyé × (valeur XOF source / valeur XOF cible), arrondi à la devise cible.
+**Pas encore fait (phases suivantes)** : écrans du site pour ces fonctions, portefeuille multi-devises, commerçants, services, cartes, groupes, etc.
+
 ## Mise en place sur un NOUVEAU projet Supabase de test (migration 0001)
 1. Un adulte autorisé crée le projet (jamais sur le projet existant sans export préalable du schéma).
 2. Éditeur SQL : exécuter `supabase/migrations/0001_fondations.sql`, puis `supabase/seed.sql`.
