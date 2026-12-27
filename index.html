@@ -110,6 +110,10 @@ ul{padding:0;margin:0}
 <label for="client">Client (nom fictif)</label><input id="client" maxlength="60" required>
 <label for="em">Montant (XOF)</label><input id="em" type="number" min="100" max="1000000" step="1" required>
 <button>Créer la demande de paiement</button><p id="encmsg" role="status"></p><ul id="encs"></ul></form></section>
+<section data-p="commerce" hidden><form class="bloc" id="cat"><h3>Catalogue (simulation)</h3>
+<label for="pn">Produit (nom fictif)</label><input id="pn" maxlength="60" minlength="2" required>
+<label for="pp">Prix (XOF)</label><input id="pp" type="number" min="100" max="1000000" step="1" required>
+<button>Ajouter au catalogue</button><p id="catmsg" role="status"></p><ul id="prods"></ul></form></section>
 <section data-p="portefeuille" hidden><h2>Portefeuille de démonstration</h2>
 <form class="bloc" id="pf"><p>Solde fictif : <strong id="solde"></strong></p>
 <label for="pm">Montant (XOF)</label><input id="pm" type="number" min="100" max="1000000" step="1" required>
@@ -381,6 +385,7 @@ db.auth.onAuthStateChange((evenement,session)=>{
 <script>
 const STATUTS={en_attente:"En attente",paye:"Payé (simulé)",annule:"Annulé",rembourse:"Remboursé (simulé)"};
 async function encaissements(){
+ catalogue();
  const {data,error}=await db.from("encaissements").select("*").order("id",{ascending:false}).limit(1000);
  if(error){$("total").textContent="indisponible";return}
  $("total").textContent=nb(data.filter(x=>x.statut==="paye").reduce((a,x)=>a+x.montant,0))+" XOF";
@@ -402,6 +407,26 @@ async function encaissements(){
    li.append(c)}
   return li}));
 }
+async function catalogue(){
+ const {data,error}=await db.from("produits").select("*").order("id",{ascending:false}).limit(100);
+ if(error){$("catmsg").textContent="Catalogue indisponible.";return}
+ $("prods").replaceChildren(...data.map(x=>{
+  const li=document.createElement("li");li.textContent=`${x.nom} · ${nb(x.prix)} XOF${x.actif?"":" · désactivé"}`;
+  const l=document.createElement("button");l.type="button";l.className="sec";l.textContent="Copier le lien (simulé)";
+  l.onclick=async()=>{const u=`${location.origin}${location.pathname}#paiement-simule=${encodeURIComponent($("mid").textContent)}:${x.id}`;try{await navigator.clipboard.writeText(u);$("catmsg").textContent="Lien de démonstration copié : il ne déclenche aucun vrai paiement."}catch{$("catmsg").textContent=u}};
+  const t=document.createElement("button");t.type="button";t.className="sec";t.textContent=x.actif?"Désactiver":"Activer";
+  t.onclick=async()=>{t.disabled=true;await db.from("produits").update({actif:!x.actif}).eq("id",x.id);catalogue()};
+  const d=document.createElement("button");d.type="button";d.className="sec";d.textContent="Supprimer";
+  d.onclick=async()=>{if(!confirm("Supprimer ce produit ?"))return;d.disabled=true;await db.from("produits").delete().eq("id",x.id);catalogue()};
+  li.append(l,t,d);return li}));
+}
+$("cat").onsubmit=async e=>{
+ e.preventDefault();e.submitter.disabled=true;
+ const {error}=await db.from("produits").insert({nom:$("pn").value.trim(),prix:Number($("pp").value)});
+ e.submitter.disabled=false;
+ $("catmsg").textContent=error?"Ajout impossible (compte commerçant requis).":"Produit ajouté.";
+ if(!error){$("cat").reset();catalogue()}
+};
 $("enc").onsubmit=async e=>{
  e.preventDefault();
  e.submitter.disabled=true;
