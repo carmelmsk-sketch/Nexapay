@@ -1,7 +1,7 @@
 -- NEXAPAY : évolution du schéma EXISTANT vers les fondations de la Mission 02.
 -- Conserve les données actuelles (profils, transferts, etc.). Aucune table existante n'est supprimée.
 -- Transaction unique : en cas d'erreur, rien n'est appliqué.
--- Ne contient volontairement AUCUN « revoke all on all tables/functions » : les droits des objets
+-- Ne contient volontairement AUCUNE révocation globale de droits : les droits des objets
 -- existants (transferts, mouvements, fonctions transferer, mouvement_demo, tableau_admin...) restent intacts.
 
 create extension if not exists pgcrypto;
