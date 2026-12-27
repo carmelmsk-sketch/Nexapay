@@ -51,3 +51,12 @@ test("migration d'évolution : ne touche pas aux droits existants et conserve le
   assert.ok(!/drop table|drop column|truncate|delete from public\.(profils|transferts|mouvements)/i.test(m), "aucune suppression de données");
   assert.match(m, /reprise impossible/);
 });
+
+test("l'écran de transfert utilise le calcul serveur (pas de frais codés en dur côté page)", () => {
+  assert.match(html, /rpc\("simuler_conversion"/);
+  assert.match(html, /rpc\("recommander_reseaux"/);
+  assert.ok(!/Math\.ceil\(m\*TAUX_FRAIS\)/.test(html), "ancien calcul local supprimé");
+  assert.ok(html.includes("(simulation)"), "états affichés comme simulation");
+  const m4 = readFileSync(new URL("../supabase/migrations/0004_transferer_frais_configures.sql", import.meta.url), "utf8");
+  assert.ok(!/0\.02/.test(m4.replace(/--.*$/gm, "")), "plus de 2 % codé en dur");
+});
