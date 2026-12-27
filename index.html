@@ -74,6 +74,7 @@ ul{padding:0;margin:0}
 <button type="button" class="sec" data-o="portefeuille">Portefeuille</button>
 <button type="button" class="sec" data-o="profil">Profil</button>
 <button type="button" class="sec" data-o="aide">Aide</button>
+<button type="button" class="sec" data-o="alertes">Alertes <span id="nbnotif"></span></button>
 <button type="button" class="sec" data-o="commerce">Commerçant</button>
 <button type="button" class="sec" data-o="admin" id="badmin" hidden>Administrateur</button>
 </nav>
@@ -98,6 +99,16 @@ ul{padding:0;margin:0}
 <button id="non" class="sec">Modifier</button>
 </section>
 </section>
+<section data-p="alertes" hidden><h2>Notifications (simulation)</h2>
+<div class="bloc"><ul id="notifs"></ul><button type="button" id="nlues" class="sec">Tout marquer comme lu</button></div>
+<h2>Transferts programmés (simulation)</h2>
+<form class="bloc" id="prog"><p>Aucun envoi automatique : les échéances dues s’exécutent quand vous cliquez sur « Exécuter les échéances dues ».</p>
+<label for="sm">Montant (XOF)</label><input id="sm" type="number" min="500" max="1000000" step="1" required>
+<label for="sp">Pays du bénéficiaire</label><select id="sp"></select>
+<label for="sr">Réseau</label><select id="sr"></select>
+<label for="sn">Bénéficiaire (nom fictif)</label><input id="sn" maxlength="60" minlength="2" required>
+<label for="se">Date d’échéance (dans 1 à 90 jours)</label><input id="se" type="date" required>
+<button>Programmer</button><button type="button" id="sx" class="sec">Exécuter les échéances dues</button><p id="progmsg" role="status"></p><ul id="progs"></ul></form></section>
 <section data-p="benefs" hidden><h2>Mes bénéficiaires</h2><div class="bloc"><ul id="benefs"></ul></div></section>
 <section data-p="historique" hidden>
 <h2>Historique</h2>
@@ -158,7 +169,7 @@ const $=id=>document.getElementById(id);
 const nb=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:2});
 function remplir(sel,liste){sel.replaceChildren(...liste.map(v=>new Option(v)))}
 function lier(p,r){remplir($(p),Object.keys(PAYS));const f=()=>remplir($(r),PAYS[$(p).value][2]);$(p).onchange=f;f()}
-lier("p1","r1");lier("p2","r2");
+lier("p1","r1");lier("p2","r2");lier("sp","sr");
 const db=supabase.createClient("https://omebvtxprdgmsakueeqq.supabase.co","sb_publishable_pim9FnL39MH7STdUxuB2gA_xTR2OC1C",{auth:{storage:window.sessionStorage}});
 let devis;
 function liste(textes){$("hist").replaceChildren(...textes.map(t=>{const li=document.createElement("li");li.textContent=t;return li}))}
@@ -379,7 +390,7 @@ $("sup").onsubmit=async e=>{
 db.auth.onAuthStateChange((evenement,session)=>{
  if(!session){complet=false;["mvts","demandes"].forEach(i=>lignes(i,[]));$("solde").textContent="";["pf","prof","sup"].forEach(i=>$(i).reset());["pmsg","profmsg","supmsg"].forEach(i=>$(i).textContent="");return}
  if(evenement!=="TOKEN_REFRESHED")$("pnom").value=session.user.user_metadata.nom||"";
- setTimeout(()=>{parametres();portefeuille();demandes();if(evenement!=="TOKEN_REFRESHED")profil()},0);
+ setTimeout(()=>{parametres();portefeuille();demandes();alertes();if(evenement!=="TOKEN_REFRESHED")profil()},0);
 });
 </script>
 <script>
@@ -407,6 +418,32 @@ async function encaissements(){
    li.append(c)}
   return li}));
 }
+const PST={programme:"Programmé",execute:"Exécuté (simulé)",annule:"Annulé",echec:"Échec"};
+async function alertes(){
+ const n=await db.from("notifications").select("*").order("id",{ascending:false}).limit(30);
+ if(!n.error){$("nbnotif").textContent=n.data.some(x=>!x.lu)?"("+n.data.filter(x=>!x.lu).length+")":"";
+  $("notifs").replaceChildren(...(n.data.length?n.data:[{titre:"Aucune notification",corps:"",lu:true}]).map(x=>{const li=document.createElement("li");li.textContent=`${x.lu?"":"● "}${x.titre}${x.corps?" · "+x.corps:""}`;return li}))}
+ const p=await db.from("transferts_programmes").select("*").order("echeance",{ascending:false}).limit(30);
+ if(!p.error)$("progs").replaceChildren(...p.data.map(x=>{
+  const li=document.createElement("li");li.textContent=`${x.echeance} · ${nb(x.montant)} XOF vers ${x.beneficiaire} (${x.reseau}, ${x.pays}) · ${PST[x.statut]}${x.motif_echec?" : "+x.motif_echec:""}`;
+  if(x.statut==="programme"){const b=document.createElement("button");b.type="button";b.className="sec";b.textContent="Annuler";
+   b.onclick=async()=>{b.disabled=true;await db.rpc("annuler_programme",{p_id:x.id});alertes()};li.append(b)}
+  return li}));
+}
+$("nlues").onclick=async()=>{await db.rpc("marquer_notifications_lues");alertes()};
+$("prog").onsubmit=async e=>{
+ e.preventDefault();e.submitter.disabled=true;
+ const {error}=await db.rpc("programmer_transfert",{p_montant:Number($("sm").value),p_pays:$("sp").value,p_reseau:$("sr").value,p_beneficiaire:$("sn").value.trim(),p_echeance:$("se").value});
+ e.submitter.disabled=false;
+ $("progmsg").textContent=error?"Programmation impossible (date, montant ou limite de 10).":"Transfert programmé (simulation).";
+ if(!error){$("prog").reset();lier("sp","sr")}
+ alertes();
+};
+$("sx").onclick=async()=>{
+ $("sx").disabled=true;const {data,error}=await db.rpc("executer_programmes_dus");$("sx").disabled=false;
+ $("progmsg").textContent=error?"Exécution impossible.":`${data.executes} exécuté(s), ${data.echecs} échec(s) (simulation).`;
+ alertes();afficher();portefeuille();
+};
 async function catalogue(){
  const {data,error}=await db.from("produits").select("*").order("id",{ascending:false}).limit(100);
  if(error){$("catmsg").textContent="Catalogue indisponible.";return}

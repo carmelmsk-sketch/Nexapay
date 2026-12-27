@@ -41,3 +41,6 @@ Aucune variable d'environnement n'est requise : le site est statique. Valeurs à
 - La CI (`.github/workflows/ci.yml`) rejoue ces contrôles sur PostgreSQL 16.
 
 **Limite importante :** les tests de base tournent sur du PostgreSQL ordinaire avec une simulation de Supabase, pas sur Supabase lui-même. Le comportement réel de Supabase Auth, de PostgREST et de la clé publishable n'est pas testé.
+
+## Phase 5 (simulation) : notifications et transferts programmés
+Migration `0006_notifications_programmes.sql` : notifications dans l'application (pas d'e-mail ni SMS), transferts programmés (10 actifs max, échéance de 1 à 90 jours). Pas de tâche automatique : l'utilisateur exécute les échéances dues depuis l'onglet « Alertes ».
