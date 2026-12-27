@@ -43,6 +43,35 @@ alter table public.transferts enable row level security;
 create policy lire on public.transferts for select to authenticated using ((select auth.uid()) = user_id);
 grant select on public.transferts to authenticated;
 
+create table public.mouvements (
+  id bigint generated always as identity primary key,
+  user_id uuid references auth.users (id),
+  montant integer not null check (montant <> 0),
+  cree_le timestamptz not null default now()
+);
+alter table public.mouvements enable row level security;
+create policy lire on public.mouvements for select to authenticated using ((select auth.uid()) = user_id);
+-- Reproduction fidèle de l'ancienne fonction (frais fixes de 2 %), relevée en lecture seule le 27/12/2026
+create function public.transferer(montant integer, pays text, reseau text, beneficiaire text, cle uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare moi uuid := auth.uid(); f integer; solde bigint; jour bigint;
+begin
+  if moi is null then raise exception 'non connecte'; end if;
+  if not exists (select 1 from public.profils p where p.user_id = moi) then raise exception 'profil incomplet'; end if;
+  if montant is null or cle is null or montant not between 500 and 1000000 then raise exception 'montant invalide'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(moi::text, 0));
+  if exists (select 1 from public.transferts t where t.user_id = moi and t.cle = transferer.cle) then return; end if;
+  f := ceil(montant * 0.02);
+  select coalesce(sum(m.montant),0) into solde from public.mouvements m where m.user_id = moi;
+  if solde < montant + f then raise exception 'solde insuffisant'; end if;
+  select coalesce(sum(t.montant),0) into jour from public.transferts t where t.user_id = moi and t.cree_le > now() - interval '24 hours';
+  if jour + montant > 2000000 then raise exception 'plafond journalier'; end if;
+  insert into public.transferts(user_id, montant, pays, reseau, beneficiaire, frais, cle) values (moi, montant, pays, reseau, beneficiaire, f, cle);
+  insert into public.mouvements(user_id, montant) values (moi, -(montant + f));
+end $$;
+grant execute on function public.transferer(integer, text, text, text, uuid) to authenticated;
+grant select on public.mouvements to authenticated;
+
 -- Données existantes à conserver (fictives)
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000e5', 'ancien@example.test'),

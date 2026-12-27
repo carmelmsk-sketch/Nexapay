@@ -16,7 +16,9 @@
 ## Mission 03, phase 1 : moteur de simulation (`0003_moteur_simulation.sql`)
 S'applique **après 0002**, sur le schéma existant. Ajoute : taux de démonstration versionnés (`taux_demo`, 42 devises, **fictifs**), frais configurables par réseau > pays > global 5 % (`frais_regles`), données fictives de réseaux (`reseaux_simulation`), fonctions `simuler_conversion` (frais, net envoyé, taux, montant reçu, versions de taux) et `recommander_reseaux` (classement explicable), états des transferts (`cree`, `en_attente`, `confirme_simulation`, `retarde_simulation`, `echoue_simulation`, `annule`) avec historique et transitions contrôlées (`changer_etat_transfert`). Les transferts antérieurs sont repris en `confirme_simulation`.
 Règle de calcul : frais = montant × taux de frais (arrondi à la devise source) ; net envoyé = montant − frais ; montant reçu = net envoyé × (valeur XOF source / valeur XOF cible), arrondi à la devise cible.
-**Pas encore fait (phases suivantes)** : écrans du site pour ces fonctions, portefeuille multi-devises, commerçants, services, cartes, groupes, etc.
+### Phase 2 : écrans (`0004_transferer_frais_configures.sql`)
+La fonction `transferer` appliquait **2 % codés en dur** : elle débite désormais les frais configurés (réseau > pays > 5 %), identiques à ceux affichés par `simuler_conversion`. L'écran « Envoyer » affiche montant, frais, total, montant converti, taux de démonstration versionné, montant reçu, mention « simulation » et une recommandation de réseau ; l'historique affiche l'état (simulation) et les frais. Aucun calcul de frais n'est plus fait dans la page.
+**Pas encore fait (phases suivantes)** : portefeuille multi-devises, commerçants, services, cartes, groupes, etc.
 
 ## Mise en place sur un NOUVEAU projet Supabase de test (migration 0001)
 1. Un adulte autorisé crée le projet (jamais sur le projet existant sans export préalable du schéma).

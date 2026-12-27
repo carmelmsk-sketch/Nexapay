@@ -93,6 +93,7 @@ ul{padding:0;margin:0}
 </form>
 <section class="bloc" id="devis" hidden aria-live="polite">
 <dl id="detail"></dl>
+<div id="recobloc" hidden><h3>Recommandation de réseau (données fictives)</h3><ul id="reco"></ul></div>
 <button id="ok">Confirmer le transfert simulé</button>
 <button id="non" class="sec">Modifier</button>
 </section>
@@ -153,21 +154,37 @@ lier("p1","r1");lier("p2","r2");
 const db=supabase.createClient("https://omebvtxprdgmsakueeqq.supabase.co","sb_publishable_pim9FnL39MH7STdUxuB2gA_xTR2OC1C",{auth:{storage:window.sessionStorage}});
 let devis;
 function liste(textes){$("hist").replaceChildren(...textes.map(t=>{const li=document.createElement("li");li.textContent=t;return li}))}
+const ETATS={cree:"Créé (simulation)",en_attente:"En attente (simulation)",confirme_simulation:"Confirmé (simulation)",retarde_simulation:"Retardé (simulation)",echoue_simulation:"Échoué (simulation)",annule:"Annulé"};
 async function afficher(){
  const {data,error}=await db.from("transferts").select("*").order("cree_le",{ascending:false}).limit(50);
  if(error)return liste(["Historique indisponible. Rechargez la page."]);
- liste(data.length?data.map(t=>`NX-${t.id} · ${new Date(t.cree_le).toLocaleDateString("fr-FR")} · ${nb(t.montant)} XOF vers ${t.beneficiaire} (${t.reseau}, ${t.pays}) · Réussi (simulé)`):["Aucun transfert. Faites votre premier essai ci-dessus."]);
+ liste(data.length?data.map(t=>`NX-${t.id} · ${new Date(t.cree_le).toLocaleDateString("fr-FR")} · ${nb(t.montant)} XOF vers ${t.beneficiaire} (${t.reseau}, ${t.pays}) · ${ETATS[t.etat]||"Confirmé (simulation)"} · frais ${nb(t.frais)} XOF`):["Aucun transfert. Faites votre premier essai ci-dessus."]);
 }
 function retour(){$("devis").hidden=true;$("form").hidden=false}
-$("form").onsubmit=e=>{
+$("form").onsubmit=async e=>{
  e.preventDefault();
  const m=Number($("m").value),p2=$("p2").value;
  if($("p1").value===p2&&$("r1").value===$("r2").value){$("erreur").textContent="Choisissez un réseau ou un pays de destination différent.";return}
  $("erreur").textContent="";
- const frais=Math.ceil(m*TAUX_FRAIS),[dev,taux]=PAYS[p2];
  devis={m,p2,r2:$("r2").value,nom:$("nom").value.trim()};
- const lignes=[["Montant",nb(m)+" XOF"],[`Frais (${nb(TAUX_FRAIS*100)} %, hypothèse non validée)`,nb(frais)+" XOF"],["Total à payer",nb(m+frais)+" XOF"],["Taux indicatif","1 XOF = "+nb(taux)+" "+dev],["Le bénéficiaire reçoit",nb(m*taux)+" "+dev]];
- $("detail").replaceChildren(...lignes.flatMap(([a,b])=>{const t=document.createElement("dt"),d=document.createElement("dd");t.textContent=a;d.textContent=b;return[t,d]}));
+ const pays=CAT.find(c=>c.nom===p2);
+ if(!pays){$("erreur").textContent="Pays de destination absent du catalogue.";return}
+ const {data:rs}=await db.from("reseaux").select("id,operateur").eq("pays_code",pays.code);
+ const rid=((rs||[]).find(r=>r.operateur===devis.r2)||{}).id??null;
+ const a=await db.rpc("simuler_conversion",{p_montant:m,p_devise_source:"XOF",p_pays_dest:pays.code,p_reseau_id:rid});
+ if(a.error||!a.data){$("erreur").textContent="Calcul indisponible. Réessayez dans un instant.";return}
+ const s=a.data;
+ const lignes=[["Montant",nb(s.montant_source)+" "+s.devise_source],[`Frais (${nb(s.taux_frais*100)} %, hypothèse non validée)`,nb(s.frais)+" XOF"],["Total à payer",nb(m+Number(s.frais))+" XOF"],["Montant converti",nb(s.net_envoye)+" "+s.devise_source],["Taux de démonstration (v"+s.version_taux_source+"/v"+s.version_taux_cible+")","1 "+s.devise_source+" = "+nb(s.taux)+" "+s.devise_cible],["Le bénéficiaire reçoit",nb(s.montant_recu)+" "+s.devise_cible],["Important",s.mention]];
+ $("detail").replaceChildren(...lignes.flatMap(([x,y])=>{const t=document.createElement("dt"),d=document.createElement("dd");t.textContent=x;d.textContent=y;return[t,d]}));
+ const b=await db.rpc("recommander_reseaux",{p_montant:m,p_devise_source:"XOF",p_pays_dest:pays.code});
+ const reco=(b.error?[]:b.data||[]).slice(0,3);
+ $("reco").replaceChildren(...reco.map(r=>{
+  const li=document.createElement("li");
+  li.textContent=`${r.rang}. ${r.operateur} : reçoit ${nb(r.montant_recu)} ${s.devise_cible}, délai indicatif ${r.delai_minutes} min, fiabilité de test ${r.fiabilite} % `;
+  li.title=r.explication;
+  if(r.operateur!==devis.r2){const bt=document.createElement("button");bt.type="button";bt.className="sec";bt.textContent="Choisir";bt.onclick=()=>{$("r2").value=r.operateur;retour()};li.append(bt)}
+  return li}));
+ $("recobloc").hidden=!reco.length;
  $("form").hidden=true;$("devis").hidden=false;
 };
 $("non").onclick=retour;
