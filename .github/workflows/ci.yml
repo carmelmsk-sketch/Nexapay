@@ -37,9 +37,17 @@ jobs:
               open(f"/tmp/nx{i}.js", "w", encoding="utf-8").write(s)
           PY
           for f in /tmp/nx*.js; do node --check "$f"; done
-      - name: Base de données (PostgreSQL ordinaire, sans Supabase)
+      - name: Base de données, projet neuf (PostgreSQL ordinaire, sans Supabase)
         run: |
-          createdb nexapay_test
-          for f in tests/db/00_stub_supabase.sql supabase/migrations/*.sql supabase/seed.sql tests/db/10_tests.sql; do
-            echo "→ $f"; psql -v ON_ERROR_STOP=1 -q -X -d nexapay_test -f "$f"
+          createdb nexapay_neuf
+          for f in tests/db/00_stub_supabase.sql supabase/migrations/0001_fondations.sql supabase/seed.sql tests/db/10_tests.sql; do
+            echo "→ $f"; psql -v ON_ERROR_STOP=1 -q -X -d nexapay_neuf -f "$f"
+          done
+      - name: Base de données, projet existant (schéma actuel + migration d'évolution)
+        run: |
+          createdb nexapay_existant
+          for f in tests/db/00_stub_supabase.sql tests/db/05_schema_existant.sql supabase/migrations/0002_evolution_existant.sql supabase/seed.sql tests/db/20_tests_evolution.sql tests/db/10_tests.sql; do
+            echo "→ $f"
+            case "$f" in supabase/migrations/*) O=-1;; *) O=;; esac
+            psql -v ON_ERROR_STOP=1 -q -X $O -d nexapay_existant -f "$f"
           done

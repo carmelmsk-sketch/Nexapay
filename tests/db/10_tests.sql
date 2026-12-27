@@ -70,7 +70,7 @@ do $$ begin
   update public.profils set activite = 'Commerçante' where user_id = '00000000-0000-0000-0000-0000000000a1';
   perform pg_temp.doit_echouer($q$update public.profils set user_id = '00000000-0000-0000-0000-0000000000b2'$q$, 'permission');
   perform pg_temp.doit_echouer($q$update public.profils set age_confirme_le = now()$q$, 'permission');
-  perform pg_temp.doit_echouer($q$update public.profils set type_compte = 'bidon'$q$, 'enum');
+  perform pg_temp.doit_echouer($q$update public.profils set type_compte = 'bidon'$q$, 'type_compte');
   -- escalade de privilèges impossible
   perform pg_temp.doit_echouer($q$insert into public.roles_internes (user_id, role) values ('00000000-0000-0000-0000-0000000000a1','administrateur')$q$, 'row-level security');
   update public.parametres set valeur = '0.5' where cle = 'taux_frais_base';  -- filtré par la RLS : 0 ligne modifiée
@@ -102,7 +102,7 @@ set role authenticated;
 
 select pg_temp.moi('00000000-0000-0000-0000-0000000000d4') \g /dev/null
 do $$ begin
-  assert (select count(*) from public.profils) = 1, 'le support lit les profils';
+  assert (select count(*) from public.profils) >= 1, 'le support lit les profils';
 end $$;
 do $$ begin
   update public.profils set nom = 'Support';

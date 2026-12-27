@@ -44,3 +44,10 @@ test("toutes les tables ont la RLS activée", () => {
   assert.ok(tables.length >= 9);
   for (const t of tables) assert.match(migration, new RegExp(`alter table public\\.${t} enable row level security`), t);
 });
+
+test("migration d'évolution : ne touche pas aux droits existants et conserve les données", () => {
+  const m = readFileSync(new URL("../supabase/migrations/0002_evolution_existant.sql", import.meta.url), "utf8");
+  assert.ok(!/revoke all on all/i.test(m), "aucun revoke global");
+  assert.ok(!/drop table|drop column|truncate|delete from public\.(profils|transferts|mouvements)/i.test(m), "aucune suppression de données");
+  assert.match(m, /reprise impossible/);
+});
