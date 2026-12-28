@@ -129,6 +129,12 @@ ul{padding:0;margin:0}
 <form class="bloc" id="pf"><p>Solde fictif : <strong id="solde"></strong></p>
 <label for="pm">Montant (XOF)</label><input id="pm" type="number" min="100" max="1000000" step="1" required>
 <button value="1">Déposer</button><button value="-1" class="sec">Retirer</button><p id="pmsg" role="status"></p><ul id="mvts"></ul></form>
+<form class="bloc" id="pid"><h3>Envoyer à un compte Nexapay (simulation)</h3>
+<p>Votre identifiant : <strong id="monid">…</strong>. Saisissez seulement l’identifiant du destinataire. Crédits de démonstration, aucun argent réel.</p>
+<label for="pi">Identifiant du destinataire (NX-XXXXXXXX)</label><input id="pi" maxlength="11" pattern="[Nn][Xx]-[A-Za-z0-9]{8}" required autocomplete="off">
+<label for="pa">Montant (XOF)</label><input id="pa" type="number" min="100" max="500000" step="1" required>
+<label for="pn2">Note (facultatif)</label><input id="pn2" maxlength="80">
+<button>Envoyer (simulation)</button><p id="pimsg" role="status"></p></form>
 <form class="bloc" id="pfd"><h3>Entrée en devise étrangère (simulation)</h3>
 <label for="pdev">Devise</label><select id="pdev"></select>
 <label for="pdm">Montant</label><input id="pdm" type="number" min="0.001" step="any" required>
@@ -390,7 +396,7 @@ $("sup").onsubmit=async e=>{
 db.auth.onAuthStateChange((evenement,session)=>{
  if(!session){complet=false;["mvts","demandes"].forEach(i=>lignes(i,[]));$("solde").textContent="";["pf","prof","sup"].forEach(i=>$(i).reset());["pmsg","profmsg","supmsg"].forEach(i=>$(i).textContent="");return}
  if(evenement!=="TOKEN_REFRESHED")$("pnom").value=session.user.user_metadata.nom||"";
- setTimeout(()=>{parametres();portefeuille();demandes();alertes();if(evenement!=="TOKEN_REFRESHED")profil()},0);
+ setTimeout(()=>{parametres();portefeuille();demandes();alertes();monIdentifiant();if(evenement!=="TOKEN_REFRESHED")profil()},0);
 });
 </script>
 <script>
@@ -443,6 +449,16 @@ $("sx").onclick=async()=>{
  $("sx").disabled=true;const {data,error}=await db.rpc("executer_programmes_dus");$("sx").disabled=false;
  $("progmsg").textContent=error?"Exécution impossible.":`${data.executes} exécuté(s), ${data.echecs} échec(s) (simulation).`;
  alertes();afficher();portefeuille();
+};
+let cleId=crypto.randomUUID();
+async function monIdentifiant(){const {data}=await db.from("profils").select("identifiant_nexapay").maybeSingle();$("monid").textContent=data?.identifiant_nexapay||"…"}
+$("pid").onsubmit=async e=>{
+ e.preventDefault();e.submitter.disabled=true;
+ const {data,error}=await db.rpc("envoyer_par_identifiant",{p_identifiant:$("pi").value,p_montant:Number($("pa").value),p_cle:cleId,p_note:$("pn2").value||null});
+ e.submitter.disabled=false;
+ const m=error?error.message:"";
+ $("pimsg").textContent=error?(/introuvable/.test(m)?"Identifiant introuvable.":/solde/.test(m)?"Solde insuffisant.":/plafond/.test(m)?"Plafond journalier atteint.":/soi-même/.test(m)?"Vous ne pouvez pas vous envoyer de l’argent à vous-même.":"Envoi impossible. Vérifiez les champs."):`Opération de démonstration terminée : ${nb(data.montant)} XOF vers ${data.destinataire} (${data.reference}). Aucun argent réel.`;
+ if(!error){cleId=crypto.randomUUID();$("pid").reset();portefeuille();alertes()}
 };
 async function catalogue(){
  const {data,error}=await db.from("produits").select("*").order("id",{ascending:false}).limit(100);
