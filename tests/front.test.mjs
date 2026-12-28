@@ -73,3 +73,9 @@ test("phase 5 : notifications et transferts programmés branchés sur le serveur
   assert.ok(html.includes('from("notifications")') && html.includes('from("catalogue")') === false);
   assert.ok(html.includes("Aucun envoi automatique"));
 });
+
+test("phase 6 : envoi par identifiant branché sur le serveur, mention de simulation visible", () => {
+  assert.ok(html.includes('rpc("envoyer_par_identifiant"'));
+  assert.ok(html.includes("aucun argent réel"));
+  assert.ok(html.includes('id="monid"'));
+});

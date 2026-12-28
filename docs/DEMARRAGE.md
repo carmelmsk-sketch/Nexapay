@@ -44,3 +44,6 @@ Aucune variable d'environnement n'est requise : le site est statique. Valeurs à
 
 ## Phase 5 (simulation) : notifications et transferts programmés
 Migration `0006_notifications_programmes.sql` : notifications dans l'application (pas d'e-mail ni SMS), transferts programmés (10 actifs max, échéance de 1 à 90 jours). Pas de tâche automatique : l'utilisateur exécute les échéances dues depuis l'onglet « Alertes ».
+
+## Phase 6 (simulation) : envoi par identifiant
+Migration `0007_envoi_par_identifiant.sql` : envoi entre comptes avec l'identifiant `NX-XXXXXXXX` seulement (crédits de démonstration, plafonds 500 000 par envoi, 20 envois et 2 000 000 par 24 h, idempotent, notifications des deux côtés).
