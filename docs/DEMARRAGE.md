@@ -47,3 +47,6 @@ Migration `0006_notifications_programmes.sql` : notifications dans l'application
 
 ## Phase 6 (simulation) : envoi par identifiant
 Migration `0007_envoi_par_identifiant.sql` : envoi entre comptes avec l'identifiant `NX-XXXXXXXX` seulement (crédits de démonstration, plafonds 500 000 par envoi, 20 envois et 2 000 000 par 24 h, idempotent, notifications des deux côtés).
+
+## Phase 7 (simulation) : cagnottes et sous-comptes
+Migration `0008_cagnottes_sous_comptes.sql` : cagnottes de groupe (code `CG-XXXXXX`, contributions, versement au créateur, annulation avec remboursement) et sous-comptes (enveloppes d'épargne, 10 max).
