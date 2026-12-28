@@ -79,3 +79,9 @@ test("phase 6 : envoi par identifiant branché sur le serveur, mention de simula
   assert.ok(html.includes("aucun argent réel"));
   assert.ok(html.includes('id="monid"'));
 });
+
+test("phase 7 : cagnottes et sous-comptes branchés sur le serveur", () => {
+  for (const f of ["creer_cagnotte", "contribuer_cagnotte", "voir_cagnotte", "creer_sous_compte", "deplacer_sous_compte", "soldes_sous_comptes"])
+    assert.ok(html.includes(`rpc("${f}"`), f);
+  assert.ok(html.includes("Aucun argent réel") || html.includes("aucun argent réel"));
+});

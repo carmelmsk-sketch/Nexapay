@@ -74,6 +74,7 @@ ul{padding:0;margin:0}
 <button type="button" class="sec" data-o="portefeuille">Portefeuille</button>
 <button type="button" class="sec" data-o="profil">Profil</button>
 <button type="button" class="sec" data-o="aide">Aide</button>
+<button type="button" class="sec" data-o="groupes">Groupes</button>
 <button type="button" class="sec" data-o="alertes">Alertes <span id="nbnotif"></span></button>
 <button type="button" class="sec" data-o="commerce">Commerçant</button>
 <button type="button" class="sec" data-o="admin" id="badmin" hidden>Administrateur</button>
@@ -109,6 +110,19 @@ ul{padding:0;margin:0}
 <label for="sn">Bénéficiaire (nom fictif)</label><input id="sn" maxlength="60" minlength="2" required>
 <label for="se">Date d’échéance (dans 1 à 90 jours)</label><input id="se" type="date" required>
 <button>Programmer</button><button type="button" id="sx" class="sec">Exécuter les échéances dues</button><p id="progmsg" role="status"></p><ul id="progs"></ul></form></section>
+<section data-p="groupes" hidden><h2>Cagnottes de groupe (simulation)</h2>
+<form class="bloc" id="cgc"><p>Crédits de démonstration, aucun argent réel.</p>
+<label for="ct">Titre de la cagnotte</label><input id="ct" maxlength="80" minlength="3" required>
+<label for="co">Objectif (XOF, facultatif)</label><input id="co" type="number" min="1000" max="5000000" step="1">
+<button>Créer la cagnotte</button><p id="cgmsg" role="status"></p><ul id="cags"></ul></form>
+<form class="bloc" id="cgp"><h3>Contribuer avec un code</h3>
+<label for="cc">Code (CG-XXXXXX)</label><input id="cc" maxlength="9" required autocomplete="off">
+<label for="cm">Montant (XOF)</label><input id="cm" type="number" min="100" max="500000" step="1" required>
+<button>Contribuer (simulation)</button><button type="button" id="cv" class="sec">Voir la cagnotte</button><p id="cpmsg" role="status"></p></form>
+<h2>Sous-comptes (simulation)</h2>
+<form class="bloc" id="scf"><label for="sn1">Nom du sous-compte</label><input id="sn1" maxlength="40" minlength="2" required>
+<label for="so">Objectif (XOF, facultatif)</label><input id="so" type="number" min="1000" max="5000000" step="1">
+<button>Créer le sous-compte</button><p id="scmsg" role="status"></p><ul id="scs"></ul></form></section>
 <section data-p="benefs" hidden><h2>Mes bénéficiaires</h2><div class="bloc"><ul id="benefs"></ul></div></section>
 <section data-p="historique" hidden>
 <h2>Historique</h2>
@@ -396,7 +410,7 @@ $("sup").onsubmit=async e=>{
 db.auth.onAuthStateChange((evenement,session)=>{
  if(!session){complet=false;["mvts","demandes"].forEach(i=>lignes(i,[]));$("solde").textContent="";["pf","prof","sup"].forEach(i=>$(i).reset());["pmsg","profmsg","supmsg"].forEach(i=>$(i).textContent="");return}
  if(evenement!=="TOKEN_REFRESHED")$("pnom").value=session.user.user_metadata.nom||"";
- setTimeout(()=>{parametres();portefeuille();demandes();alertes();monIdentifiant();if(evenement!=="TOKEN_REFRESHED")profil()},0);
+ setTimeout(()=>{parametres();portefeuille();demandes();alertes();monIdentifiant();groupes();if(evenement!=="TOKEN_REFRESHED")profil()},0);
 });
 </script>
 <script>
@@ -460,6 +474,35 @@ $("pid").onsubmit=async e=>{
  $("pimsg").textContent=error?(/introuvable/.test(m)?"Identifiant introuvable.":/solde/.test(m)?"Solde insuffisant.":/plafond/.test(m)?"Plafond journalier atteint.":/soi-même/.test(m)?"Vous ne pouvez pas vous envoyer de l’argent à vous-même.":"Envoi impossible. Vérifiez les champs."):`Opération de démonstration terminée : ${nb(data.montant)} XOF vers ${data.destinataire} (${data.reference}). Aucun argent réel.`;
  if(!error){cleId=crypto.randomUUID();$("pid").reset();portefeuille();alertes()}
 };
+function msgGroupe(m){return /solde du sous-compte/.test(m)?"Solde du sous-compte insuffisant.":/solde/.test(m)?"Solde insuffisant.":/introuvable/.test(m)?"Introuvable.":/fermée/.test(m)?"Cagnotte fermée.":/limite/.test(m)?"Limite atteinte.":"Opération impossible. Vérifiez les champs."}
+async function groupes(){
+ const c=await db.from("cagnottes").select("*").order("id",{ascending:false}).limit(30);
+ if(!c.error)$("cags").replaceChildren(...c.data.map(x=>{
+  const li=document.createElement("li");li.textContent=`${x.code} · ${x.titre} · ${x.statut}`;
+  if(x.statut==="ouverte")for(const [f,t,cl] of [["verser_cagnotte","Verser (simulation)",""],["annuler_cagnotte","Annuler et rembourser","sec"]]){
+   const b=document.createElement("button");b.type="button";b.className=cl;b.textContent=t;
+   b.onclick=async()=>{b.disabled=true;const {error}=await db.rpc(f,{p_id:x.id});$("cgmsg").textContent=error?msgGroupe(error.message):"Opération de démonstration terminée.";groupes();portefeuille()};li.append(b)}
+  return li}));
+ const sc=await db.rpc("soldes_sous_comptes");
+ if(!sc.error)$("scs").replaceChildren(...sc.data.map(x=>{
+  const li=document.createElement("li");li.textContent=`${x.nom} · ${nb(x.solde)} XOF${x.objectif?" / objectif "+nb(x.objectif):""}`;
+  for(const [v,t] of [[1000,"+1 000"],[-1000,"−1 000"]]){
+   const b=document.createElement("button");b.type="button";b.className="sec";b.textContent=t;
+   b.onclick=async()=>{b.disabled=true;const {error}=await db.rpc("deplacer_sous_compte",{p_id:x.id,p_montant:v});$("scmsg").textContent=error?msgGroupe(error.message):"";groupes();portefeuille()};li.append(b)}
+  return li}));
+}
+$("cgc").onsubmit=async e=>{e.preventDefault();e.submitter.disabled=true;
+ const {data,error}=await db.rpc("creer_cagnotte",{p_titre:$("ct").value,p_objectif:$("co").value?Number($("co").value):null});
+ e.submitter.disabled=false;$("cgmsg").textContent=error?msgGroupe(error.message):`Cagnotte créée : ${data.code} (simulation).`;if(!error)$("cgc").reset();groupes()};
+let cleCg=crypto.randomUUID();
+$("cgp").onsubmit=async e=>{e.preventDefault();e.submitter.disabled=true;
+ const {data,error}=await db.rpc("contribuer_cagnotte",{p_code:$("cc").value,p_montant:Number($("cm").value),p_cle:cleCg});
+ e.submitter.disabled=false;$("cpmsg").textContent=error?msgGroupe(error.message):`Opération de démonstration terminée : ${nb(data.montant)} XOF dans ${data.code}. Aucun argent réel.`;
+ if(!error){cleCg=crypto.randomUUID();$("cm").value="";portefeuille()}};
+$("cv").onclick=async()=>{const {data,error}=await db.rpc("voir_cagnotte",{p_code:$("cc").value});$("cpmsg").textContent=error||!data?"Cagnotte introuvable.":`${data.titre} · ${nb(data.total)} XOF collectés${data.objectif?" / "+nb(data.objectif):""} · ${data.statut} (simulation)`};
+$("scf").onsubmit=async e=>{e.preventDefault();e.submitter.disabled=true;
+ const {error}=await db.rpc("creer_sous_compte",{p_nom:$("sn1").value,p_objectif:$("so").value?Number($("so").value):null});
+ e.submitter.disabled=false;$("scmsg").textContent=error?msgGroupe(error.message):"Sous-compte créé (simulation).";if(!error)$("scf").reset();groupes()};
 async function catalogue(){
  const {data,error}=await db.from("produits").select("*").order("id",{ascending:false}).limit(100);
  if(error){$("catmsg").textContent="Catalogue indisponible.";return}
